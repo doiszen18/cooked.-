@@ -1,0 +1,770 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 2 && u.size() <= 32 && u.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function isValidInviteCode(c) {
+      return c is string && c.size() >= 4 && c.size() <= 16 && c.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isSafeAvatarUrl(url) {
+      return url is string && url.size() <= 512 && (
+        url == '' || url.matches('^(/src/assets/images/|https://).*')
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isSquadMember(squadId) {
+      return isSignedIn() && isValidId(squadId) &&
+        exists(/databases/$(database)/documents/squads/$(squadId)/members/$(request.auth.uid));
+    }
+
+    function isSquadMemberAfter(squadId) {
+      return isSignedIn() && isValidId(squadId) &&
+        existsAfter(/databases/$(database)/documents/squads/$(squadId)/members/$(request.auth.uid));
+    }
+
+    function isSquadOwner(squadId) {
+      return isSignedIn() && isValidId(squadId) &&
+        get(/databases/$(database)/documents/squads/$(squadId)).data.ownerId == request.auth.uid;
+    }
+
+    function isSquadOwnerAfter(squadId) {
+      return isSignedIn() && isValidId(squadId) &&
+        getAfter(/databases/$(database)/documents/squads/$(squadId)).data.ownerId == request.auth.uid;
+    }
+
+    function isSquadInviteActiveForSquad(squadId, code) {
+      return isValidInviteCode(code) &&
+        exists(/databases/$(database)/documents/squadInvites/$(code)) &&
+        get(/databases/$(database)/documents/squadInvites/$(code)).data.squadId == squadId &&
+        get(/databases/$(database)/documents/squadInvites/$(code)).data.get('revoked', false) == false &&
+        exists(/databases/$(database)/documents/squads/$(squadId)) &&
+        get(/databases/$(database)/documents/squads/$(squadId)).data.inviteCode == code &&
+        get(/databases/$(database)/documents/squads/$(squadId)).data.get('inviteRevoked', false) == false;
+    }
+
+    function hasValidInviteForJoin(squadId, memberId) {
+      return existsAfter(/databases/$(database)/documents/users/$(memberId)/squadRefs/$(squadId)) &&
+        isSquadInviteActiveForSquad(
+          squadId,
+          getAfter(/databases/$(database)/documents/users/$(memberId)/squadRefs/$(squadId)).data.inviteCode
+        );
+    }
+
+    // Validation Blueprints
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'theme', 'dailyDistractionLimitMin', 'distractionTrackingEnabled',
+          'showUsageToSquad', 'publicProfile', 'hideScreenTimeDetails',
+          'notifyDailyRoast', 'notifyRankChanges', 'notifySquadChallenges', 'notifyStreakAlerts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'theme', 'dailyDistractionLimitMin', 'distractionTrackingEnabled',
+          'showUsageToSquad', 'publicProfile', 'hideScreenTimeDetails',
+          'ghostMode', 'notifySarcastic', 'blockedUids', 'mutedUids',
+          'notifyDailyRoast', 'notifyRankChanges', 'notifySquadChallenges', 'notifyStreakAlerts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.theme in ['dark', 'light'] &&
+        data.dailyDistractionLimitMin is int && data.dailyDistractionLimitMin >= 10 && data.dailyDistractionLimitMin <= 600 &&
+        data.distractionTrackingEnabled is bool &&
+        data.showUsageToSquad is bool &&
+        data.publicProfile is bool &&
+        data.hideScreenTimeDetails is bool &&
+        (!('ghostMode' in data) || data.ghostMode is bool) &&
+        (!('notifySarcastic' in data) || data.notifySarcastic is bool) &&
+        (!('blockedUids' in data) || (
+          data.blockedUids is list &&
+          data.blockedUids.size() <= 50 &&
+          (data.blockedUids.size() == 0 || isValidId(data.blockedUids[0]))
+        )) &&
+        (!('mutedUids' in data) || (
+          data.mutedUids is list &&
+          data.mutedUids.size() <= 50 &&
+          (data.mutedUids.size() == 0 || isValidId(data.mutedUids[0]))
+        )) &&
+        data.notifyDailyRoast is bool &&
+        data.notifyRankChanges is bool &&
+        data.notifySquadChallenges is bool &&
+        data.notifyStreakAlerts is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCoderProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'displayName', 'bio', 'avatarUrl', 'isPublic',
+          'cookScore', 'codingScore', 'controlScore', 'streakDays',
+          'problemsSolvedToday', 'problemsSolvedTotal', 'githubCommitsWeek',
+          'focusMinutesToday', 'distractionMinutesToday', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'bio', 'avatarUrl', 'isPublic',
+          'cookScore', 'codingScore', 'controlScore', 'streakDays',
+          'problemsSolvedToday', 'problemsSolvedTotal', 'githubCommitsWeek',
+          'focusMinutesToday', 'distractionMinutesToday', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        isValidUsername(data.username) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64 &&
+        data.bio is string && data.bio.size() <= 160 &&
+        isSafeAvatarUrl(data.avatarUrl) &&
+        data.isPublic is bool &&
+        data.cookScore is int && data.cookScore >= 0 && data.cookScore <= 5000 &&
+        data.codingScore is int && data.codingScore >= 0 && data.codingScore <= 5000 &&
+        data.controlScore is int && data.controlScore >= 0 && data.controlScore <= 1500 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+        data.problemsSolvedToday is int && data.problemsSolvedToday >= 0 && data.problemsSolvedToday <= 250 &&
+        data.problemsSolvedTotal is int && data.problemsSolvedTotal >= 0 && data.problemsSolvedTotal <= 100000 &&
+        data.githubCommitsWeek is int && data.githubCommitsWeek >= 0 && data.githubCommitsWeek <= 5000 &&
+        data.focusMinutesToday is int && data.focusMinutesToday >= 0 && data.focusMinutesToday <= 1440 &&
+        data.distractionMinutesToday is int && data.distractionMinutesToday >= 0 && data.distractionMinutesToday <= 1440 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConnection(data) {
+      return data.keys().hasAll([
+          'uid', 'platformId', 'handle', 'status', 'verified', 'dataSource',
+          'problemsSolved', 'streak', 'rating', 'commits', 'lastSyncedLabel',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'platformId', 'handle', 'status', 'verified', 'dataSource',
+          'problemsSolved', 'streak', 'rating', 'commits', 'lastSyncedLabel',
+          'ownershipVerified', 'activitySource', 'verificationToken',
+          'statusMessage', 'detailsJson', 'xpAwarded',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.platformId in ['github', 'leetcode', 'hackerrank', 'geeksforgeeks', 'codeforces'] &&
+        data.handle is string && data.handle.size() <= 64 &&
+        data.status in ['connected', 'disconnected', 'error'] &&
+        data.verified is bool &&
+        data.dataSource in ['live', 'sample'] &&
+        data.problemsSolved is int && data.problemsSolved >= 0 && data.problemsSolved <= 100000 &&
+        data.streak is int && data.streak >= 0 && data.streak <= 10000 &&
+        data.rating is int && data.rating >= 0 && data.rating <= 10000000 &&
+        data.commits is int && data.commits >= 0 && data.commits <= 100000 &&
+        data.lastSyncedLabel is string && data.lastSyncedLabel.size() <= 64 &&
+        (!('ownershipVerified' in data) || data.ownershipVerified is bool) &&
+        (!('activitySource' in data) || data.activitySource in ['live', 'manual', 'partial', 'unavailable', 'sample']) &&
+        (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 64)) &&
+        (!('statusMessage' in data) || (data.statusMessage is string && data.statusMessage.size() <= 240)) &&
+        (!('detailsJson' in data) || (data.detailsJson is string && data.detailsJson.size() <= 16000)) &&
+        (!('xpAwarded' in data) || (data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 50000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidXpLedgerEntry(data, platformId) {
+      return data.keys().hasAll([
+          'uid', 'platformId', 'awardedXp', 'creditedCount', 'fingerprintsJson', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'platformId', 'awardedXp', 'creditedCount', 'fingerprintsJson', 'ledgerProofJson', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.platformId == platformId &&
+        data.platformId in ['github', 'leetcode', 'hackerrank', 'geeksforgeeks', 'codeforces'] &&
+        data.awardedXp is int && data.awardedXp >= 0 && data.awardedXp <= 50000 &&
+        data.creditedCount is int && data.creditedCount >= 0 && data.creditedCount <= 100000 &&
+        data.fingerprintsJson is string && data.fingerprintsJson.size() <= 24000 &&
+        (!('ledgerProofJson' in data) || (data.ledgerProofJson is string && data.ledgerProofJson.size() <= 512)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data) {
+      return data.keys().hasAll([
+          'uid', 'label', 'durationMinutes', 'completedMinutes',
+          'distractionFree', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'label', 'durationMinutes', 'completedMinutes',
+          'distractionFree', 'status', 'createdAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 480 &&
+        data.completedMinutes is int && data.completedMinutes >= 0 && data.completedMinutes <= 480 &&
+        data.distractionFree is bool &&
+        data.status in ['completed', 'aborted'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppUsageEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'appName', 'category', 'minutesToday', 'dailyLimitMinutes',
+          'dataSource', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'appName', 'category', 'minutesToday', 'dailyLimitMinutes',
+          'dataSource', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 48 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 32 &&
+        data.minutesToday is int && data.minutesToday >= 0 && data.minutesToday <= 1440 &&
+        data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 5 && data.dailyLimitMinutes <= 720 &&
+        data.dataSource in ['sample', 'manual'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSquadRef(data) {
+      return data.keys().hasAll([
+          'uid', 'squadId', 'squadName', 'inviteCode', 'role', 'joinedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'squadId', 'squadName', 'inviteCode', 'role', 'joinedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        isValidId(data.squadId) &&
+        data.squadName is string && data.squadName.size() >= 1 && data.squadName.size() <= 64 &&
+        isValidInviteCode(data.inviteCode) &&
+        data.role in ['owner', 'member'] &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidSquad(data) {
+      return data.keys().hasAll([
+          'name', 'description', 'inviteCode', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'description', 'inviteCode', 'inviteRevoked', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+        data.description is string && data.description.size() <= 160 &&
+        isValidInviteCode(data.inviteCode) &&
+        (!('inviteRevoked' in data) || data.inviteRevoked is bool) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSquadInvite(data) {
+      return data.keys().hasAll(['squadId', 'squadName', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['squadId', 'squadName', 'ownerId', 'revoked', 'createdAt', 'updatedAt']) &&
+        isValidId(data.squadId) &&
+        data.squadName is string && data.squadName.size() >= 2 && data.squadName.size() <= 64 &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        (!('revoked' in data) || data.revoked is bool) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidSquadMember(data, squadId) {
+      return data.keys().hasAll([
+          'uid', 'squadId', 'username', 'avatarUrl', 'role',
+          'cookScore', 'codingScore', 'controlScore', 'problemsToday',
+          'distractionMinToday', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'squadId', 'username', 'avatarUrl', 'role',
+          'cookScore', 'codingScore', 'controlScore', 'problemsToday',
+          'distractionMinToday', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.squadId == squadId &&
+        isValidId(data.squadId) &&
+        isValidUsername(data.username) &&
+        isSafeAvatarUrl(data.avatarUrl) &&
+        data.role in ['owner', 'member'] &&
+        data.cookScore is int && data.cookScore >= 0 && data.cookScore <= 5000 &&
+        data.codingScore is int && data.codingScore >= 0 && data.codingScore <= 5000 &&
+        data.controlScore is int && data.controlScore >= 0 && data.controlScore <= 1500 &&
+        data.problemsToday is int && data.problemsToday >= 0 && data.problemsToday <= 250 &&
+        data.distractionMinToday is int && data.distractionMinToday >= 0 && data.distractionMinToday <= 1440 &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSquadFeedEvent(data, squadId) {
+      return data.keys().hasAll([
+          'uid', 'squadId', 'username', 'avatarUrl', 'actionText',
+          'metricText', 'type', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'squadId', 'username', 'avatarUrl', 'actionText',
+          'metricText', 'type', 'createdAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.squadId == squadId &&
+        isValidId(data.squadId) &&
+        isValidUsername(data.username) &&
+        isSafeAvatarUrl(data.avatarUrl) &&
+        data.actionText is string && data.actionText.size() >= 1 && data.actionText.size() <= 140 &&
+        data.metricText is string && data.metricText.size() <= 48 &&
+        data.type in ['solve', 'commit', 'focus', 'roast', 'challenge'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSquadChallenge(data, squadId) {
+      return data.keys().hasAll([
+          'squadId', 'creatorId', 'title', 'metric', 'targetValue',
+          'currentValue', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'squadId', 'creatorId', 'title', 'metric', 'targetValue',
+          'currentValue', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.squadId == squadId &&
+        isValidId(data.squadId) &&
+        isValidId(data.creatorId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 32 &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 100000 &&
+        data.currentValue is int && data.currentValue >= 0 && data.currentValue <= 100000 &&
+        data.status in ['active', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSafetyReport(data) {
+      return data.keys().hasAll([
+          'reporterUid', 'kind', 'targetUid', 'targetUsername', 'reason', 'details', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reporterUid', 'kind', 'targetUid', 'targetUsername', 'reason', 'details', 'createdAt'
+        ]) &&
+        data.reporterUid == request.auth.uid &&
+        isValidId(data.reporterUid) &&
+        data.kind in ['bug', 'user', 'feature'] &&
+        data.targetUid is string && data.targetUid.size() <= 128 &&
+        data.targetUsername is string && data.targetUsername.size() <= 32 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 80 &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLoreState(data) {
+      return data.keys().hasAll([
+          'uid', 'toastStage', 'auraPoints', 'auraRank', 'shieldCharges',
+          'lastShieldUsedDate', 'unlockedSkills', 'awardedMilestones',
+          'skillPointsSpent', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'toastStage', 'auraPoints', 'auraRank', 'shieldCharges',
+          'lastShieldUsedDate', 'unlockedSkills', 'awardedMilestones',
+          'skillPointsSpent', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.toastStage is int && data.toastStage >= 0 && data.toastStage <= 4 &&
+        data.auraPoints is int && data.auraPoints >= 0 && data.auraPoints <= 500000 &&
+        data.auraRank is string && data.auraRank.size() >= 1 && data.auraRank.size() <= 40 &&
+        data.shieldCharges is int && data.shieldCharges >= 0 && data.shieldCharges <= 3 &&
+        data.lastShieldUsedDate is string && data.lastShieldUsedDate.size() <= 16 &&
+        data.unlockedSkills is list && data.unlockedSkills.size() <= 24 &&
+        (data.unlockedSkills.size() == 0 || isValidId(data.unlockedSkills[0])) &&
+        data.awardedMilestones is list && data.awardedMilestones.size() <= 24 &&
+        (data.awardedMilestones.size() == 0 || isValidId(data.awardedMilestones[0])) &&
+        data.skillPointsSpent is int && data.skillPointsSpent >= 0 && data.skillPointsSpent <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCanonEvent(data) {
+      return data.keys().hasAll([
+          'uid', 'title', 'description', 'category', 'auraDelta',
+          'cookScoreSnapshot', 'verified', 'dateKey', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'title', 'description', 'category', 'auraDelta',
+          'cookScoreSnapshot', 'verified', 'dateKey', 'createdAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.description is string && data.description.size() <= 240 &&
+        data.category in ['milestone', 'breakthrough', 'setback', 'clutch', 'pact'] &&
+        data.auraDelta is int && data.auraDelta >= -500 && data.auraDelta <= 2000 &&
+        data.cookScoreSnapshot is int && data.cookScoreSnapshot >= 0 && data.cookScoreSnapshot <= 5000 &&
+        data.verified is bool &&
+        data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 16 &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Private User Accounts (PII-isolated)
+    match /users/{userId} {
+      allow get: if isVerified() && isOwner(userId);
+      allow create: if isVerified() && isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'theme', 'dailyDistractionLimitMin', 'distractionTrackingEnabled',
+          'showUsageToSquad', 'publicProfile', 'hideScreenTimeDetails',
+          'ghostMode', 'notifySarcastic', 'blockedUids', 'mutedUids',
+          'notifyDailyRoast', 'notifyRankChanges', 'notifySquadChallenges',
+          'notifyStreakAlerts', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId);
+
+      // Connected Platforms
+      match /platforms/{platformId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(platformId) &&
+          incoming().platformId == platformId &&
+          isValidPlatformConnection(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) &&
+          isValidId(platformId) &&
+          isValidPlatformConnection(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().platformId == existing().platformId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'handle', 'status', 'verified', 'dataSource',
+            'problemsSolved', 'streak', 'rating', 'commits',
+            'lastSyncedLabel', 'ownershipVerified', 'activitySource',
+            'verificationToken', 'statusMessage', 'detailsJson', 'xpAwarded',
+            'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(platformId);
+      }
+
+      // Deduplicated XP Ledger
+      match /xpLedger/{platformId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(platformId) &&
+          isValidXpLedgerEntry(incoming(), platformId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) &&
+          isValidId(platformId) &&
+          isValidXpLedgerEntry(incoming(), platformId) &&
+          incoming().uid == existing().uid &&
+          incoming().platformId == existing().platformId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'awardedXp', 'creditedCount', 'fingerprintsJson', 'ledgerProofJson', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(platformId);
+      }
+
+      // Focus Sessions
+      match /focusSessions/{sessionId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(sessionId) &&
+          isValidFocusSession(incoming()) &&
+          incoming().createdAt == request.time;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(sessionId);
+      }
+
+      // App Usage Entries (Damage Report)
+      match /appUsage/{appId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(appId) &&
+          isValidAppUsageEntry(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) &&
+          isValidId(appId) &&
+          isValidAppUsageEntry(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appName', 'category', 'minutesToday', 'dailyLimitMinutes',
+            'dataSource', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(appId);
+      }
+
+      // User Squad References
+      match /squadRefs/{squadId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(squadId) &&
+          incoming().squadId == squadId &&
+          isValidUserSquadRef(incoming()) &&
+          incoming().joinedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/squads/$(squadId)) &&
+          existsAfter(/databases/$(database)/documents/squads/$(squadId)/members/$(userId)) &&
+          (
+            (incoming().role == 'owner' && isSquadOwnerAfter(squadId)) ||
+            (incoming().role == 'member' && isSquadInviteActiveForSquad(squadId, incoming().inviteCode))
+          );
+        allow update: if isVerified() && isOwner(userId) &&
+          isValidId(squadId) &&
+          isSquadMember(squadId) &&
+          isValidUserSquadRef(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().squadId == existing().squadId &&
+          incoming().role == existing().role &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['inviteCode', 'squadName']);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(squadId);
+      }
+
+      // Lore Progression State (Evolving Toast, Aura, Plot Armour, Skill Tree)
+      match /lore/{docId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          docId == 'state' &&
+          isValidLoreState(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) &&
+          docId == 'state' &&
+          isValidLoreState(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'toastStage', 'auraPoints', 'auraRank', 'shieldCharges',
+            'lastShieldUsedDate', 'unlockedSkills', 'awardedMilestones',
+            'skillPointsSpent', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(docId);
+      }
+
+      // Canon Events Timeline
+      match /canonEvents/{eventId} {
+        allow get, list: if isVerified() && isOwner(userId);
+        allow create: if isVerified() && isOwner(userId) &&
+          isValidId(eventId) &&
+          isValidCanonEvent(incoming()) &&
+          incoming().createdAt == request.time;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(eventId);
+      }
+    }
+
+    // 2. Public Coder Profiles (No PII)
+    match /profiles/{userId} {
+      allow get: if isVerified() && isValidId(userId) &&
+        (userId == request.auth.uid || existing().isPublic == true);
+      allow list: if isVerified() &&
+        (existing().uid == request.auth.uid || existing().isPublic == true);
+      allow create: if isVerified() && isOwner(userId) &&
+        isValidCoderProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) &&
+        isValidCoderProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'displayName', 'bio', 'avatarUrl', 'isPublic',
+          'cookScore', 'codingScore', 'controlScore', 'streakDays',
+          'problemsSolvedToday', 'problemsSolvedTotal', 'githubCommitsWeek',
+          'focusMinutesToday', 'distractionMinutesToday', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId);
+    }
+
+    // 3. Squad Invites (Lookup by exact code only; no list)
+    match /squadInvites/{inviteCode} {
+      allow get: if isVerified() && isValidInviteCode(inviteCode);
+      allow create: if isVerified() &&
+        isValidInviteCode(inviteCode) &&
+        isValidSquadInvite(incoming()) &&
+        (!('revoked' in incoming()) || incoming().revoked == false) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/squads/$(incoming().squadId)) &&
+        getAfter(/databases/$(database)/documents/squads/$(incoming().squadId)).data.ownerId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/squads/$(incoming().squadId)).data.inviteCode == inviteCode;
+      allow update: if isVerified() &&
+        isValidInviteCode(inviteCode) &&
+        existing().ownerId == request.auth.uid &&
+        isValidSquadInvite(incoming()) &&
+        incoming().squadId == existing().squadId &&
+        incoming().squadName == existing().squadName &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().revoked == true &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      allow delete: if isVerified() &&
+        isValidInviteCode(inviteCode) &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Squads & Subcollections
+    match /squads/{squadId} {
+      allow get: if isVerified() && isValidId(squadId) &&
+        (existing().ownerId == request.auth.uid || isSquadMember(squadId));
+      allow create: if isVerified() &&
+        isValidId(squadId) &&
+        isValidSquad(incoming()) &&
+        (!('inviteRevoked' in incoming()) || incoming().inviteRevoked == false) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(squadId) &&
+        isValidSquad(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().inviteCode == existing().inviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+          ) ||
+          (
+            incoming().inviteCode == existing().inviteCode &&
+            incoming().inviteRevoked == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['inviteRevoked', 'updatedAt'])
+          ) ||
+          (
+            incoming().inviteCode != existing().inviteCode &&
+            isValidInviteCode(incoming().inviteCode) &&
+            incoming().inviteRevoked == false &&
+            existsAfter(/databases/$(database)/documents/squadInvites/$(incoming().inviteCode)) &&
+            getAfter(/databases/$(database)/documents/squadInvites/$(incoming().inviteCode)).data.squadId == squadId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['inviteCode', 'inviteRevoked', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(squadId) && existing().ownerId == request.auth.uid;
+
+      match /members/{memberId} {
+        allow get: if isVerified() && isValidId(squadId) && isValidId(memberId) &&
+          (memberId == request.auth.uid || isSquadMember(squadId));
+        allow list: if isVerified() && isValidId(squadId) && isSquadMember(squadId);
+        allow create: if isVerified() &&
+          isValidId(squadId) &&
+          isOwner(memberId) &&
+          isValidSquadMember(incoming(), squadId) &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/squads/$(squadId)) &&
+          (
+            (incoming().role == 'owner' && isSquadOwnerAfter(squadId)) ||
+            (incoming().role == 'member' && hasValidInviteForJoin(squadId, memberId))
+          );
+        allow update: if isVerified() &&
+          isValidId(squadId) &&
+          isOwner(memberId) &&
+          isSquadMember(squadId) &&
+          isValidSquadMember(incoming(), squadId) &&
+          incoming().uid == existing().uid &&
+          incoming().squadId == existing().squadId &&
+          incoming().role == existing().role &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'avatarUrl', 'cookScore', 'codingScore', 'controlScore',
+            'problemsToday', 'distractionMinToday', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(squadId) && isValidId(memberId) &&
+          (memberId == request.auth.uid || isSquadOwner(squadId));
+      }
+
+      match /feed/{eventId} {
+        allow get: if isVerified() && isValidId(squadId) && isValidId(eventId) && isSquadMember(squadId);
+        allow list: if isVerified() && isValidId(squadId) && isSquadMember(squadId);
+        allow create: if isVerified() &&
+          isValidId(squadId) &&
+          isValidId(eventId) &&
+          (isSquadMember(squadId) || isSquadMemberAfter(squadId)) &&
+          isValidSquadFeedEvent(incoming(), squadId) &&
+          incoming().createdAt == request.time;
+        allow delete: if isVerified() && isValidId(squadId) && isValidId(eventId) &&
+          (existing().uid == request.auth.uid || isSquadOwner(squadId));
+      }
+
+      match /challenges/{challengeId} {
+        allow get: if isVerified() && isValidId(squadId) && isValidId(challengeId) && isSquadMember(squadId);
+        allow list: if isVerified() && isValidId(squadId) && isSquadMember(squadId);
+        allow create: if isVerified() &&
+          isValidId(squadId) &&
+          isValidId(challengeId) &&
+          isSquadMember(squadId) &&
+          isValidSquadChallenge(incoming(), squadId) &&
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(squadId) &&
+          isValidId(challengeId) &&
+          isSquadMember(squadId) &&
+          isValidSquadChallenge(incoming(), squadId) &&
+          existing().status == 'active' &&
+          incoming().squadId == existing().squadId &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().title == existing().title &&
+          incoming().metric == existing().metric &&
+          incoming().targetValue == existing().targetValue &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentValue', 'status', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(squadId) && isValidId(challengeId) &&
+          (existing().creatorId == request.auth.uid || isSquadOwner(squadId));
+      }
+    }
+
+    // 5. Safety & Bug Reports (Write-only by verified reporter)
+    match /reports/{reportId} {
+      allow get: if isVerified() && isValidId(reportId) && existing().reporterUid == request.auth.uid;
+      allow create: if isVerified() && isValidId(reportId) &&
+        isValidSafetyReport(incoming()) &&
+        incoming().createdAt == request.time;
+    }
+
+    // 6. Legacy Early-Access Admissions (Owner read/delete only; Open Beta requires no invite gate)
+    match /betaAdmissions/{userId} {
+      allow get, delete: if isVerified() && isOwner(userId);
+    }
+  }
+}

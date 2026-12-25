@@ -1,0 +1,6 @@
+{
+  "name": "cooked.",
+  "description": "lock in or get cooked. Competitive social productivity for coders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

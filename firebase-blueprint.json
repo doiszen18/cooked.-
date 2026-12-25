@@ -1,0 +1,987 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account preferences, privacy controls, and PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "dailyDistractionLimitMin": {
+          "type": "integer"
+        },
+        "distractionTrackingEnabled": {
+          "type": "boolean"
+        },
+        "showUsageToSquad": {
+          "type": "boolean"
+        },
+        "publicProfile": {
+          "type": "boolean"
+        },
+        "hideScreenTimeDetails": {
+          "type": "boolean"
+        },
+        "ghostMode": {
+          "type": "boolean"
+        },
+        "notifySarcastic": {
+          "type": "boolean"
+        },
+        "blockedUids": {
+          "type": "array"
+        },
+        "mutedUids": {
+          "type": "array"
+        },
+        "notifyDailyRoast": {
+          "type": "boolean"
+        },
+        "notifyRankChanges": {
+          "type": "boolean"
+        },
+        "notifySquadChallenges": {
+          "type": "boolean"
+        },
+        "notifyStreakAlerts": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "theme",
+        "dailyDistractionLimitMin",
+        "distractionTrackingEnabled",
+        "showUsageToSquad",
+        "publicProfile",
+        "hideScreenTimeDetails",
+        "notifyDailyRoast",
+        "notifyRankChanges",
+        "notifySquadChallenges",
+        "notifyStreakAlerts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoderProfile": {
+      "title": "CoderProfile",
+      "description": "Publicly readable coder profile without PII for leaderboards and squads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(/src/assets/images/|https://).*$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "cookScore": {
+          "type": "integer"
+        },
+        "codingScore": {
+          "type": "integer"
+        },
+        "controlScore": {
+          "type": "integer"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "problemsSolvedToday": {
+          "type": "integer"
+        },
+        "problemsSolvedTotal": {
+          "type": "integer"
+        },
+        "githubCommitsWeek": {
+          "type": "integer"
+        },
+        "focusMinutesToday": {
+          "type": "integer"
+        },
+        "distractionMinutesToday": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "displayName",
+        "bio",
+        "avatarUrl",
+        "isPublic",
+        "cookScore",
+        "codingScore",
+        "controlScore",
+        "streakDays",
+        "problemsSolvedToday",
+        "problemsSolvedTotal",
+        "githubCommitsWeek",
+        "focusMinutesToday",
+        "distractionMinutesToday",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformConnection": {
+      "title": "PlatformConnection",
+      "description": "Connected coding platform integration state for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platformId": {
+          "type": "string",
+          "enum": ["github", "leetcode", "hackerrank", "geeksforgeeks", "codeforces"]
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["connected", "disconnected", "error"]
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "dataSource": {
+          "type": "string",
+          "enum": ["live", "sample"]
+        },
+        "problemsSolved": {
+          "type": "integer"
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "commits": {
+          "type": "integer"
+        },
+        "lastSyncedLabel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ownershipVerified": {
+          "type": "boolean"
+        },
+        "activitySource": {
+          "type": "string",
+          "enum": ["live", "manual", "partial", "unavailable", "sample"]
+        },
+        "verificationToken": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "statusMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "detailsJson": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "xpAwarded": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "platformId",
+        "handle",
+        "status",
+        "verified",
+        "dataSource",
+        "problemsSolved",
+        "streak",
+        "rating",
+        "commits",
+        "lastSyncedLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "XpLedgerEntry": {
+      "title": "XpLedgerEntry",
+      "description": "Deduplicated activity XP ledger per platform to prevent duplicate XP on re-sync or reconnect.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platformId": {
+          "type": "string",
+          "enum": ["github", "leetcode", "hackerrank", "geeksforgeeks", "codeforces"]
+        },
+        "awardedXp": {
+          "type": "integer"
+        },
+        "creditedCount": {
+          "type": "integer"
+        },
+        "fingerprintsJson": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "ledgerProofJson": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "platformId",
+        "awardedXp",
+        "creditedCount",
+        "fingerprintsJson",
+        "updatedAt"
+      ]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "Completed or aborted Lock In focus timer session.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "completedMinutes": {
+          "type": "integer"
+        },
+        "distractionFree": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "aborted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "label",
+        "durationMinutes",
+        "completedMinutes",
+        "distractionFree",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AppUsageEntry": {
+      "title": "AppUsageEntry",
+      "description": "Tracked distracting app usage record for Damage Report.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "minutesToday": {
+          "type": "integer"
+        },
+        "dailyLimitMinutes": {
+          "type": "integer"
+        },
+        "dataSource": {
+          "type": "string",
+          "enum": ["sample", "manual"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "appName",
+        "category",
+        "minutesToday",
+        "dailyLimitMinutes",
+        "dataSource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSquadRef": {
+      "title": "UserSquadRef",
+      "description": "Reference to a squad the user belongs to.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "squadId",
+        "squadName",
+        "inviteCode",
+        "role",
+        "joinedAt"
+      ]
+    },
+    "Squad": {
+      "title": "Squad",
+      "description": "Private competitive productivity squad.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "inviteRevoked": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "inviteCode",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SquadInvite": {
+      "title": "SquadInvite",
+      "description": "Invite code lookup document keyed by uppercase invite code.",
+      "type": "object",
+      "properties": {
+        "squadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "squadId",
+        "squadName",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "SquadMember": {
+      "title": "SquadMember",
+      "description": "Squad member standings entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(/src/assets/images/|https://).*$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "cookScore": {
+          "type": "integer"
+        },
+        "codingScore": {
+          "type": "integer"
+        },
+        "controlScore": {
+          "type": "integer"
+        },
+        "problemsToday": {
+          "type": "integer"
+        },
+        "distractionMinToday": {
+          "type": "integer"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "squadId",
+        "username",
+        "avatarUrl",
+        "role",
+        "cookScore",
+        "codingScore",
+        "controlScore",
+        "problemsToday",
+        "distractionMinToday",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "SquadFeedEvent": {
+      "title": "SquadFeedEvent",
+      "description": "Activity item inside a squad feed.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(/src/assets/images/|https://).*$"
+        },
+        "actionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "metricText": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "type": {
+          "type": "string",
+          "enum": ["solve", "commit", "focus", "roast", "challenge"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "squadId",
+        "username",
+        "avatarUrl",
+        "actionText",
+        "metricText",
+        "type",
+        "createdAt"
+      ]
+    },
+    "SquadChallenge": {
+      "title": "SquadChallenge",
+      "description": "Group challenge inside a squad.",
+      "type": "object",
+      "properties": {
+        "squadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "targetValue": {
+          "type": "integer"
+        },
+        "currentValue": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "squadId",
+        "creatorId",
+        "title",
+        "metric",
+        "targetValue",
+        "currentValue",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "User safety abuse or bug report submitted by a verified account.",
+      "type": "object",
+      "properties": {
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["bug", "user", "feature"]
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetUsername": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterUid",
+        "kind",
+        "targetUid",
+        "targetUsername",
+        "reason",
+        "details",
+        "createdAt"
+      ]
+    },
+    "LoreState": {
+      "title": "LoreState",
+      "description": "User progression state for Evolving Toast, Aura Farming, Plot Armour, and Skill Tree.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toastStage": {
+          "type": "integer"
+        },
+        "auraPoints": {
+          "type": "integer"
+        },
+        "auraRank": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "shieldCharges": {
+          "type": "integer"
+        },
+        "lastShieldUsedDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "unlockedSkills": {
+          "type": "array"
+        },
+        "awardedMilestones": {
+          "type": "array"
+        },
+        "skillPointsSpent": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "toastStage",
+        "auraPoints",
+        "auraRank",
+        "shieldCharges",
+        "lastShieldUsedDate",
+        "unlockedSkills",
+        "awardedMilestones",
+        "skillPointsSpent",
+        "updatedAt"
+      ]
+    },
+    "CanonEvent": {
+      "title": "CanonEvent",
+      "description": "Turning-point milestone or narrative arc event in a user's journey.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["milestone", "breakthrough", "setback", "clutch", "pact"]
+        },
+        "auraDelta": {
+          "type": "integer"
+        },
+        "cookScoreSnapshot": {
+          "type": "integer"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "title",
+        "description",
+        "category",
+        "auraDelta",
+        "cookScoreSnapshot",
+        "verified",
+        "dateKey",
+        "createdAt"
+      ]
+    },
+    "BetaAdmission": {
+      "title": "BetaAdmission",
+      "description": "Legacy invite admission record retained for existing early-access accounts (no longer required in Open Beta).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "inviteTag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "proofSig": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "admittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "inviteTag", "proofSig", "admittedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account settings and PII, readable and writable only by the owner."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/CoderProfile" },
+      "description": "Public coder profile without PII, readable by authenticated users for leaderboards."
+    },
+    "/betaAdmissions/{userId}": {
+      "schema": { "$ref": "#/entities/BetaAdmission" },
+      "description": "Legacy invite admission receipt keyed by user UID (preserved for existing accounts)."
+    },
+    "/users/{userId}/platforms/{platformId}": {
+      "schema": { "$ref": "#/entities/PlatformConnection" },
+      "description": "Connected coding platforms for a user."
+    },
+    "/users/{userId}/xpLedger/{platformId}": {
+      "schema": { "$ref": "#/entities/XpLedgerEntry" },
+      "description": "Deduplicated activity XP ledger per platform for a user."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "Focus timer session history for a user."
+    },
+    "/users/{userId}/appUsage/{appId}": {
+      "schema": { "$ref": "#/entities/AppUsageEntry" },
+      "description": "Tracked distracting app usage entries for Damage Report."
+    },
+    "/users/{userId}/squadRefs/{squadId}": {
+      "schema": { "$ref": "#/entities/UserSquadRef" },
+      "description": "Squad memberships for quick lookup by the user."
+    },
+    "/users/{userId}/lore/{docId}": {
+      "schema": { "$ref": "#/entities/LoreState" },
+      "description": "Evolving Toast, Aura Farming, Plot Armour, and Skill Tree state."
+    },
+    "/users/{userId}/canonEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/CanonEvent" },
+      "description": "Canon turning-point milestones and logged moments for the user."
+    },
+    "/squads/{squadId}": {
+      "schema": { "$ref": "#/entities/Squad" },
+      "description": "Private competitive squad document."
+    },
+    "/squadInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/SquadInvite" },
+      "description": "Invite code lookup document keyed by uppercase invite code."
+    },
+    "/squads/{squadId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/SquadMember" },
+      "description": "Members of a squad with scores."
+    },
+    "/squads/{squadId}/feed/{eventId}": {
+      "schema": { "$ref": "#/entities/SquadFeedEvent" },
+      "description": "Activity feed entries for a squad."
+    },
+    "/squads/{squadId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/SquadChallenge" },
+      "description": "Group challenges within a squad."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "User-submitted safety/abuse and bug reports."
+    }
+  }
+}
